@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Вложил и заработал</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<meta name="claude:search" content="Учёт сделок: сколько вложено, сколько получено и какая прибыль. Можно добавить товар, расходы и вывод из сделки. Калькулятор и журнал продаж.">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef2ef;--card:#fff;--ink:#14241d;--mut:#54665d;--line:#c9d5ce;--acc:#146c4a;--on:#fff;--bad:#b3312c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1a15;--card:#18261f;--ink:#e8f1ec;--mut:#9db0a6;--line:#2f443a;--acc:#5fd3a0;--on:#0f1a15;--bad:#ff8a80}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1a15;--card:#18261f;--ink:#e8f1ec;--mut:#9db0a6;--line:#2f443a;--acc:#5fd3a0;--on:#0f1a15;--bad:#ff8a80}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Golos Text",system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:20px 16px}
+h1{font-size:1rem;margin:0;color:var(--mut);font-weight:600}
+#total{font-size:clamp(2.4rem,12vw,3.6rem);font-weight:800;line-height:1.1;margin:4px 0}
+#sum{color:var(--mut);margin-bottom:20px}
+form,li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+label{display:block;font-size:.9rem;color:var(--mut);margin-bottom:10px}
+input{display:block;width:100%;margin-top:3px;padding:10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+button{font:inherit;cursor:pointer;border-radius:8px}
+#add{width:100%;padding:12px;background:var(--acc);color:var(--on);border:0;font-weight:600}
+#pre{margin:0 0 10px;font-weight:600;min-height:1.4em}
+ul{list-style:none;padding:0}li{margin-top:10px;overflow-wrap:anywhere}
+li b{display:flex;justify-content:space-between;gap:10px}
+li small{display:block;color:var(--mut)}
+li button{background:none;border:0;padding:6px 0 0;color:var(--mut);text-decoration:underline}
+.good{color:var(--acc)}.bad{color:var(--bad)}
+</style></head><body><main>
+<h1>Чистая прибыль по всем сделкам</h1>
+<div id="total"></div><div id="sum"></div>
+<form id="f">
+<label>Что продаёшь<input id="n" required placeholder="Например, чехлы"></label>
+<label>Вложил в товар, ₽<input id="i" type="number" min="0" step="any" inputmode="decimal" required></label>
+<label>Другие расходы (доставка, упаковка, комиссия, возвраты, реклама, налог), ₽<input id="e" type="number" min="0" step="any" inputmode="decimal"></label>
+<label>Получил от продажи, ₽ (если ещё не продано, поставь 0)<input id="r" type="number" min="0" step="any" inputmode="decimal" required></label>
+<label>Что понял из этой сделки<input id="c"></label>
+<p id="pre"></p>
+<button id="add">Записать сделку</button>
+</form>
+<ul id="list"></ul>
+</main><script>
+const $=id=>document.getElementById(id),K='deals';
+let d=[];try{d=JSON.parse(localStorage.getItem(K))||[]}catch(x){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(x){$('pre').textContent='Не удалось сохранить на этом устройстве'}};
+const money=v=>v.toLocaleString('ru-RU',{maximumFractionDigits:0})+' ₽';
+const calc=x=>{const c=x.i+x.e,p=x.r-c;return{c,p,roi:c?Math.round(p/c*100):0}};
+const el=(t,s,c)=>{const n=document.createElement(t);n.textContent=s;if(c)n.className=c;return n};
+const read=()=>({n:$('n').value,i:+$('i').value,e:+$('e').value,r:+$('r').value,c:$('c').value});
+function draw(){
+let inv=0,got=0,prof=0,wait=0;$('list').replaceChildren();
+d.forEach((x,k)=>{const v=calc(x),open=!x.r;
+if(open)wait+=v.c;else{inv+=v.c;got+=x.r;prof+=v.p}
+const li=el('li',''),h=el('b','');
+h.append(el('span',x.n),el('span',open?'в товаре':money(v.p),open?'':v.p<0?'bad':'good'));
+li.append(h,el('small','Вложено '+money(v.c)+(open?'':', получено '+money(x.r)+', отдача '+v.roi+'%')));
+if(x.c)li.append(el('small',x.c));
+const ed=el('button','Изменить'),rm=el('button','Удалить');
+ed.onclick=()=>{['n','i','e','r','c'].forEach(f=>$(f).value=x[f]);d.splice(k,1);edit=x;$('add').textContent='Сохранить изменения';draw();scrollTo(0,0)};
+let sure=false;rm.onclick=()=>{if(!sure){sure=true;rm.textContent='Точно удалить?';return}d.splice(k,1);save();draw()};
+li.append(ed,' ',rm);$('list').prepend(li)});
+$('total').textContent=money(prof);$('total').className=prof<0?'bad':'good';
+$('sum').textContent='По проданному: вложил '+money(inv)+', получил '+money(got)+'. Ещё в товаре: '+money(wait)}
+let edit=null;
+$('f').oninput=()=>{const x=read(),v=calc(x);$('pre').textContent=x.r?'Прибыль '+money(v.p)+', на каждые 100 ₽ вложений: '+v.roi+' ₽':''};
+$('f').onsubmit=ev=>{ev.preventDefault();d.push(read());edit=null;save();$('f').reset();$('pre').textContent='';$('add').textContent='Записать сделку';draw()};
+draw();
+try{Telegram.WebApp.ready();Telegram.WebApp.expand()}catch(x){}
+</script></body></html>
